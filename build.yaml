@@ -22,3 +22,6 @@ include:
     shield: redox_left
   - board: nice_nano_v2
     shield: redox_right
+  # Wipes stored settings and Bluetooth bonds; flash to both halves before the real firmware
+  - board: nice_nano_v2
+    shield: settings_reset
