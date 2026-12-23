@@ -33,19 +33,25 @@ Hold **Adjust** (left hand) and press a key on the right half:
 
 | Key | Does |
 | --- | --- |
-| `Y` `U` `I` `O` `P` | Switch to Bluetooth profile 1, 2, 3, 4, 5 |
+| `Y` | Select profile 1 |
+| `U` | Select profile 2 |
+| `I` | Select profile 3 |
+| `O` | Select profile 4 |
+| `P` | Select profile 5 |
 | `)` | Clear the pairing of the selected profile |
 | `-` | Switch between USB and Bluetooth output |
+
+`Y` is only for profile 1. For any other profile, press its own key instead. The keyboard stays on the profile you selected, so you only press one of these keys to change profile. `)` and pairing always act on the selected profile.
 
 Each profile remembers one device, so five devices can be paired. Only the selected profile receives your typing, even if other devices also show the keyboard as connected.
 
 **Pair a device**
-1. Select a free profile, for example Adjust + `Y`.
+1. Select a free profile with its key: Adjust + `Y` for profile 1, Adjust + `U` for profile 2, and so on.
 2. On the device, open the Bluetooth settings and choose `Redox`.
 3. If the USB cable is connected to a computer, typing goes to USB by default. Unplug it or press Adjust + `-`.
 
 **Unpair a device**
-1. Select its profile, then press Adjust + `)`.
+1. Select its profile with its own key (`Y` only if it is on profile 1), then press Adjust + `)`.
 2. On the device, remove or forget `Redox`.
 
 Always do both. If only one side forgets the pairing, the keys no longer match and connecting fails.
@@ -53,6 +59,11 @@ Always do both. If only one side forgets the pairing, the keys no longer match a
 **Pair again, or fix a device that will not connect:** unpair on both sides as above, then pair.
 
 **Use a profile for a different device:** unpair the old device first. A paired profile does not accept a new one.
+
+**Two systems on one computer (dual boot):** they normally share one Bluetooth adapter, so the keyboard sees them as the same device. While one system is paired, the keyboard refuses to pair with the other, even on a free profile. Options:
+- Pair one system over Bluetooth and use the USB cable for the other.
+- Use a separate USB Bluetooth adapter in one system. It counts as a different device, so give it its own profile.
+- Share one pairing: copy the pairing key from one system to the other. Both then use the same profile.
 
 ## Change the keymap
 
