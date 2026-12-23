@@ -63,7 +63,38 @@ Always do both. If only one side forgets the pairing, the keys no longer match a
 **Two systems on one computer (dual boot):** they normally share one Bluetooth adapter, so the keyboard sees them as the same device. While one system is paired, the keyboard refuses to pair with the other, even on a free profile. Options:
 - Pair one system over Bluetooth and use the USB cable for the other.
 - Use a separate USB Bluetooth adapter in one system. It counts as a different device, so give it its own profile.
-- Share one pairing: copy the pairing key from one system to the other. Both then use the same profile.
+- Share one pairing: copy the pairing key from one system to the other. Both then use the same profile. See below.
+
+## Share one pairing between Windows and Linux (dual boot)
+
+You need admin rights in both systems, and `Redox` must already have been paired in Linux once. The scripts are new: the Windows one has not been tested on a real machine yet.
+
+**In Windows**
+1. Remove any old `Redox` entry in the Bluetooth settings. Keep the one in Linux.
+2. On the keyboard, select the profile Linux uses (Adjust + `Y` if it is profile 1), then press Adjust + `)` to clear it.
+3. Pair `Redox` in Windows. Unplug the USB cable and check that typing works.
+4. Open PowerShell with "Run as administrator" and run these lines:
+   ```powershell
+   cd "$env:USERPROFILE\Downloads"
+   curl.exe -fLO https://raw.githubusercontent.com/benutzerball/zmk-config/master/tools/export-redox-key.ps1
+   powershell -ExecutionPolicy Bypass -File .\export-redox-key.ps1
+   ```
+   This saves the key as `C:\redox-key.txt`.
+5. Choose **Restart**, not Shut down, so Windows releases its drive properly.
+
+**In Linux**
+1. Open the Windows drive in the file manager. If BitLocker blocks it, move the key file with a USB stick instead.
+2. In a terminal, run these lines with the real path to the key file:
+   ```sh
+   curl -fLO https://raw.githubusercontent.com/benutzerball/zmk-config/master/tools/import-redox-key.py
+   sudo python3 import-redox-key.py "/run/media/$USER/DRIVE/redox-key.txt"
+   ```
+   It backs up the old entry in `/root` and restarts Bluetooth, so other Bluetooth devices drop for a moment.
+3. When the keyboard connects, delete `redox-key.txt`.
+
+The key file is secret: someone nearby who has it could read your typing. Do not upload, email or commit it.
+
+If either system pairs again, repeat all steps. If the import finds no matching entry, the two systems use different Bluetooth addresses, and nothing is changed.
 
 ## Change the keymap
 
