@@ -38,6 +38,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
+          # The same commit can be pushed to more than one branch
+          if gh release view "firmware-${GITHUB_SHA::7}" >/dev/null 2>&1; then
+            echo "Already released"
+            exit 0
+          fi
           cd firmware
           sha256sum *.uf2 | tee SHA256SUMS
           gh release create "firmware-${GITHUB_SHA::7}" *.uf2 SHA256SUMS \
