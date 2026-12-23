@@ -3,3 +3,27 @@ on: [push, pull_request, workflow_dispatch]
 jobs:
   build:
     uses: zmkfirmware/zmk/.github/workflows/build-user-config.yml@v0.3
+
+  # Publishes the firmware as a public prerelease so it can be downloaded without a GitHub login
+  release:
+    needs: build
+    if: github.event_name == 'push' && github.ref_type == 'branch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: firmware
+          path: firmware
+      - name: Publish prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cd firmware
+          sha256sum *.uf2 | tee SHA256SUMS
+          gh release create "firmware-${GITHUB_SHA::7}" *.uf2 SHA256SUMS \
+            --prerelease --target "$GITHUB_SHA" \
+            --title "Firmware ${GITHUB_SHA::7}" \
+            --notes "Built from ${GITHUB_REF_NAME} at ${GITHUB_SHA}"
