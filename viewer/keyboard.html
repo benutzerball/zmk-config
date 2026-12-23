@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Redox key viewer</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--ink:light-dark(#111,#f1f1f2);--dim:light-dark(#5b5e64,#a0a3a9);
+--key:light-dark(#fff,#26282c);--edge:light-dark(#b9bcc2,#44474d);--hit:#ff4f00;--seen:light-dark(#d3d6db,#3a3d43)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Geist,Inter,system-ui,sans-serif;padding:clamp(16px,3vw,40px)}
+main{max-width:1240px;margin:auto}
+header{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between}
+h1{font-size:32px;line-height:1.05;font-weight:600;margin:0}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+button{font:inherit;min-height:44px;padding:0 16px;border:1px solid var(--edge);border-radius:8px;background:var(--key);color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible{outline:3px solid var(--hit);outline-offset:2px}
+svg{display:block;width:100%;height:auto;margin:28px 0 20px;user-select:none}
+.k rect{fill:var(--key);stroke:var(--edge);stroke-width:2}
+.k text{fill:var(--ink);font-size:27px;font-weight:500;text-anchor:middle;dominant-baseline:central}
+.k.s text{font-size:20px}
+.k.seen rect{fill:var(--seen)}
+.k.trans text{fill:var(--dim);font-weight:400}
+.k.none text{fill:none}
+.k.mo{cursor:pointer}.k.mo rect{stroke:var(--ink);stroke-dasharray:7 5}
+.k.held rect{fill:var(--ink)}.k.held text{fill:var(--bg)}
+.k.hit rect{fill:var(--hit);stroke:var(--hit)}.k.hit text{fill:#111}
+#now{font-size:24px;font-weight:500;min-height:36px}
+#also{color:var(--dim);min-height:24px}
+#log{font-size:18px;min-height:28px;overflow-wrap:anywhere}
+footer{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:20px 40px;margin-top:20px;padding-top:20px;border-top:1px solid var(--edge)}
+footer p{margin:0 0 8px;max-width:65ch}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Redox key viewer</h1><div class="row" id="tabs" role="group" aria-label="Layer"></div></header>
+<svg id="board" viewBox="-4 -4 1708 662" role="img" aria-label="Redox keyboard layout"></svg>
+<div id="now" aria-live="polite">Press a key on the Redox</div>
+<div id="also"></div>
+<div id="log"></div>
+<footer>
+<div><p id="count"></p><div class="row"><button id="reset">Clear test</button><button id="pause" aria-pressed="false">Pause capture</button></div></div>
+<div><p>Layer keys (dashed) work inside the keyboard and send nothing to the computer. Their layer appears here when you press another key on it.</p>
+<p>Click a layer to keep it in view. If two keys send the same thing, both light up.</p></div>
+</footer>
+</main>
+<script>
+{
+const LAYERS = [{"name": "Default", "keys": ["kp ESC", "kp N1", "kp N2", "kp N3", "kp N4", "kp N5", "kp N6", "kp N7", "kp N8", "kp N9", "kp N0", "kp EQUAL", "kp TAB", "kp Q", "kp W", "kp E", "kp R", "kp T", "kp LPAR", "kp RPAR", "kp Y", "kp U", "kp I", "kp O", "kp P", "kp MINUS", "kp LCTRL", "kp A", "kp S", "kp D", "kp F", "kp G", "kp LBKT", "kp RBKT", "kp H", "kp J", "kp K", "kp L", "kp SEMI", "kp SQT", "kp LSHFT", "kp Z", "kp X", "kp C", "kp V", "kp B", "kp PG_UP", "kp PG_DN", "kp HOME", "kp END", "kp N", "kp M", "kp COMMA", "kp DOT", "kp FSLH", "kp PLUS", "kp LCTRL", "kp LALT", "kp LGUI", "mo 3", "mo 2", "kp DEL", "kp SPACE", "kp RET", "kp BSPC", "mo 2", "mo 1", "kp DOWN", "kp UP", "kp RIGHT"]}, {"name": "Lower", "keys": ["trans", "trans", "trans", "trans", "trans", "trans", "trans", "trans", "trans", "trans", "trans", "trans", "kp ESC", "kp N1", "kp N2", "kp N3", "kp N4", "kp N5", "trans", "trans", "kp N6", "kp N7", "kp N8", "kp N9", "kp N0", "kp DEL", "trans", "kp MINUS", "kp EQUAL", "kp LBKT", "kp RBKT", "kp BSLH", "trans", "trans", "kp KP_MULTIPLY", "kp N4", "kp N5", "kp N6", "kp KP_PLUS", "kp KP_MINUS", "trans", "kp ESC", "kp LGUI", "kp LG(C)", "kp LG(V)", "kp GRAVE", "trans", "trans", "trans", "trans", "kp KP_DIVIDE", "kp N1", "kp N2", "kp N3", "kp RET", "kp RET", "trans", "trans", "trans", "trans", "trans", "trans", "trans", "trans", "kp N0", "mo 3", "trans", "trans", "trans", "trans"]}, {"name": "Raise", "keys": ["trans", "trans", "trans", "trans", "trans", "trans", "trans", "trans", "trans", "trans", "trans", "trans", "kp ESC", "kp EXCL", "kp AT", "kp HASH", "kp DLLR", "kp PRCNT", "trans", "trans", "kp CARET", "kp AMPS", "kp ASTRK", "kp LPAR", "kp RPAR", "kp DEL", "trans", "kp UNDER", "kp PLUS", "kp LBRC", "kp RBRC", "kp PIPE", "trans", "trans", "kp HOME", "kp PG_UP", "kp PSCRN", "kp UP", "kp GRAVE", "kp TILDE", "trans", "kp ESC", "kp LGUI", "kp LPAR", "kp RPAR", "kp TILDE", "trans", "trans", "trans", "trans", "kp END", "kp PG_DN", "kp LEFT", "kp DOWN", "kp RIGHT", "kp RET", "trans", "trans", "trans", "mo 3", "trans", "mo 3", "trans", "trans", "trans", "trans", "trans", "trans", "trans", "trans"]}, {"name": "Adjust", "keys": ["kp F1", "kp F2", "kp F3", "kp F4", "kp F5", "kp F6", "kp F7", "kp F8", "kp F9", "kp F10", "kp F11", "kp F12", "trans", "none", "none", "none", "none", "none", "bootloader", "bt BT_CLR", "bt BT_SEL 0", "bt BT_SEL 1", "bt BT_SEL 2", "bt BT_SEL 3", "bt BT_SEL 4", "out OUT_TOG", "trans", "kp K_MUTE", "kp C_VOL_DN", "kp C_VOL_UP", "kp C_PLAY_PAUSE", "none", "sys_reset", "trans", "kp F1", "kp F2", "kp F3", "kp F4", "kp F5", "kp F6", "trans", "kp PSCRN", "kp PSCRN", "kp CLCK", "none", "none", "trans", "trans", "trans", "trans", "kp F7", "kp F8", "kp F9", "kp F10", "kp F11", "kp F12", "trans", "trans", "trans", "trans", "trans", "trans", "trans", "trans", "trans", "trans", "trans", "trans", "trans", "trans"]}];
+// x, y, rotation, pivot x, pivot y: from ZMK's redox-layouts.dtsi (100 units = one key)
+const POS = [];
+const cols = [35, 35, 15, 0, 15, 35], put = (x, y, r = 0, px = 0, py = 0) => POS.push({x, y, r, px, py});
+const left = y => cols.forEach((c, i) => put(i * 100, y + c));
+const right = y => [...cols].reverse().forEach((c, i) => put(1100 + i * 100, y + c));
+left(0); right(0);
+left(100); put(600, 85); put(1000, 85); right(100);
+left(200); put(600, 205); put(1000, 205); right(200);
+left(300); put(600, 335, 30, 550, 435); put(700, 335, 30, 550, 435); put(900, 335, -30, 1150, 435); put(1000, 335, -30, 1150, 435); right(300);
+[435, 435, 415, 400].forEach((y, i) => put(i * 100, y));
+put(450, 435, 10, 450, 435); put(600, 435, 30, 550, 435); put(700, 435, 30, 550, 435);
+put(900, 435, -30, 1150, 435); put(1000, 435, -30, 1150, 435); put(1150, 435, -10, 1250, 435);
+[400, 415, 435, 435].forEach((y, i) => put(1300 + i * 100, y));
+
+// ZMK key name: [browser code, label, needs shift]
+const KEYS = {ESC:['Escape','Esc'],TAB:['Tab','Tab'],LCTRL:['ControlLeft','Ctrl'],LSHFT:['ShiftLeft','Shift'],LALT:['AltLeft','Alt'],LGUI:['MetaLeft','Super'],
+RCTRL:['ControlRight','Ctrl'],RSHFT:['ShiftRight','Shift'],RALT:['AltRight','AltGr'],RGUI:['MetaRight','Super'],
+EQUAL:['Equal','='],MINUS:['Minus','-'],LBKT:['BracketLeft','['],RBKT:['BracketRight',']'],SEMI:['Semicolon',';'],SQT:['Quote',"'"],COMMA:['Comma',','],DOT:['Period','.'],
+FSLH:['Slash','/'],BSLH:['Backslash','\\'],GRAVE:['Backquote','`'],
+EXCL:['Digit1','!',1],AT:['Digit2','@',1],HASH:['Digit3','#',1],DLLR:['Digit4','$',1],PRCNT:['Digit5','%',1],CARET:['Digit6','^',1],AMPS:['Digit7','&',1],ASTRK:['Digit8','*',1],
+LPAR:['Digit9','(',1],RPAR:['Digit0',')',1],PLUS:['Equal','+',1],UNDER:['Minus','_',1],LBRC:['BracketLeft','{',1],RBRC:['BracketRight','}',1],PIPE:['Backslash','|',1],TILDE:['Backquote','~',1],
+PG_UP:['PageUp','PgUp'],PG_DN:['PageDown','PgDn'],HOME:['Home','Home'],END:['End','End'],DEL:['Delete','Del'],BSPC:['Backspace','Bksp'],RET:['Enter','Enter'],SPACE:['Space','Space'],
+UP:['ArrowUp','↑'],DOWN:['ArrowDown','↓'],LEFT:['ArrowLeft','←'],RIGHT:['ArrowRight','→'],
+KP_MULTIPLY:['NumpadMultiply','Num *'],KP_DIVIDE:['NumpadDivide','Num /'],KP_PLUS:['NumpadAdd','Num +'],KP_MINUS:['NumpadSubtract','Num -'],
+PSCRN:['PrintScreen','PrtSc'],CLCK:['CapsLock','Caps'],K_MUTE:['AudioVolumeMute','Mute'],C_VOL_DN:['AudioVolumeDown','Vol -'],C_VOL_UP:['AudioVolumeUp','Vol +'],C_PLAY_PAUSE:['MediaPlayPause','Play']};
+for (const c of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') KEYS[c] = ['Key' + c, c];
+for (let i = 0; i < 10; i++) KEYS['N' + i] = ['Digit' + i, '' + i];
+for (let i = 1; i < 13; i++) KEYS['F' + i] = ['F' + i, 'F' + i];
+
+const parse = b => {
+  const [kind, a, n] = b.split(' ');
+  if (kind === 'trans' || kind === 'none') return {kind, label: ''};
+  if (kind === 'mo') return {kind, to: +a, label: LAYERS[+a].name};
+  if (kind === 'kp') {
+    const m = /^LG\((\w+)\)$/.exec(a), k = KEYS[m ? m[1] : a];
+    if (!k) return {kind: 'other', label: a};
+    const label = m ? ({C: 'Copy', V: 'Paste'}[m[1]] || 'Super ' + k[1]) : k[1];
+    return {kind, code: k[0], shift: !!k[2], meta: !!m, label};
+  }
+  const names = {bootloader: 'Boot', sys_reset: 'Reset', BT_CLR: 'BT clear', BT_SEL: 'BT ' + (+n + 1), OUT_TOG: 'USB/BT'};
+  return {kind: 'other', label: names[kind] || names[a] || b};
+};
+const raw = LAYERS.map(l => l.keys.map(parse));
+const eff = raw.map(l => l.map((k, i) => k.kind === 'trans' ? raw[0][i] : k));
+const $ = id => document.getElementById(id);
+const down = new Map(), seen = new Set(), modAt = {}, log = [];
+const MODS = ['Shift', 'Control', 'Alt', 'Meta'], isMod = c => MODS.some(m => c.startsWith(m));
+const sendable = raw[0].map((k, i) => k.kind === 'kp' ? i : -1).filter(i => i >= 0);
+let home = 0, view = 0, paused = false, timer;
+
+$('board').innerHTML = POS.map((p, i) => `<g data-i="${i}" ${p.r ? `transform="rotate(${p.r} ${p.px} ${p.py})"` : ''}><rect x="${p.x + 4}" y="${p.y + 4}" width="92" height="92" rx="12"/><text x="${p.x + 50}" y="${p.y + 50}"></text></g>`).join('');
+const els = [...$('board').children];
+$('tabs').innerHTML = LAYERS.map((l, i) => `<button id="layer${i}">${l.name}</button>`).join('');
+
+function draw() {
+  const hits = new Set([...down.values()].flat());
+  els.forEach((g, i) => {
+    const r = raw[view][i], k = eff[view][i], held = view > 0 && raw[0][i].to === view;
+    g.lastChild.textContent = held ? 'Hold' : k.label;
+    g.setAttribute('class', ['k', k.label.length > 3 || held ? 's' : '', r.kind, k.kind === 'mo' ? 'mo' : '', held ? 'held' : '', seen.has(i) ? 'seen' : '', hits.has(i) ? 'hit' : ''].join(' '));
+  });
+  LAYERS.forEach((_, i) => $('layer' + i).setAttribute('aria-pressed', i === view));
+  const n = sendable.filter(i => seen.has(i)).length, miss = sendable.filter(i => !seen.has(i)).map(i => raw[0][i].label);
+  $('count').textContent = `${n} of ${sendable.length} keys tested.` + (n && miss.length && miss.length < 16 ? ` Still to press: ${miss.join('  ')}` : '');
+}
+const find = (l, code, shift, meta) => eff[l].flatMap((k, i) => k.kind === 'kp' && k.code === code && k.shift === shift && k.meta === meta ? [i] : []);
+// The keyboard sends its own Shift or Super in the same report as the key, so they arrive together; a person holding Shift is slower.
+const together = (e, mod) => modAt[mod] !== undefined && e.timeStamp - modAt[mod] < 6;
+
+function press(e) {
+  if (isMod(e.code)) modAt[e.code] = e.timeStamp;
+  let shift = !isMod(e.code) && e.shiftKey && together(e, 'ShiftLeft'), meta = !isMod(e.code) && e.metaKey && together(e, 'MetaLeft');
+  const order = [...new Set([view, home, ...LAYERS.keys()])];
+  const look = () => order.map(l => [l, find(l, e.code, shift, meta)]).filter(m => m[1].length);
+  let found = look();
+  if (!found.length && (shift || meta)) { shift = meta = false; found = look(); }
+  if (shift) down.delete('ShiftLeft');
+  if (meta) down.delete('MetaLeft');
+  clearTimeout(timer);
+  const [l, keys] = found[0] || [view, []];
+  view = l;
+  down.set(e.code, keys);
+  if (!isMod(e.code)) keys.forEach(i => seen.add(i));
+  const typed = e.key.length === 1 && e.key !== ' ' ? `, types ${e.key}` : '';
+  $('now').textContent = keys.length ? `${eff[l][keys[0]].label} on ${LAYERS[l].name}${typed}` : `${e.code || e.key}: not on this keymap`;
+  const others = found.slice(1).filter(([, ks]) => ks.some(i => !keys.includes(i))).map(([m, ks]) => `${LAYERS[m].name} + ${ks.filter(i => !keys.includes(i)).map(i => raw[0][i].label).join(' or ')}`);
+  $('also').textContent = others.length ? `Sends the same: ${others.join(', ')}` : '';
+  if (keys.length) { log.push(eff[l][keys[0]].label); $('log').textContent = log.slice(-24).join('  '); }
+  draw();
+}
+function release(e) {
+  if (isMod(e.code)) (down.get(e.code) || []).forEach(i => seen.add(i));
+  down.delete(e.code);
+  if (!down.size) { clearTimeout(timer); timer = setTimeout(() => { view = home; draw(); }, 1200); }
+  draw();
+}
+addEventListener('keydown', e => { if (paused) return; e.preventDefault(); if (!e.repeat) press(e); });
+addEventListener('keyup', e => {
+  if (paused) return;
+  e.preventDefault();
+  if (e.code === 'PrintScreen' && !down.has(e.code)) { press(e); setTimeout(() => release(e), 250); return; } // browsers often report only its release
+  release(e);
+});
+addEventListener('blur', () => { down.clear(); draw(); });
+const show = l => { home = view = l; draw(); };
+$('tabs').onclick = e => { const b = e.target.closest('button'); if (b) { show(+b.id.slice(5)); b.blur(); } };
+$('board').onclick = e => { const g = e.target.closest('g'); if (g) { const i = +g.dataset.i, k = eff[view][i]; if (view && raw[0][i].to === view) show(0); else if (k.kind === 'mo') show(k.to); } };
+$('reset').onclick = e => { seen.clear(); log.length = 0; $('log').textContent = $('also').textContent = ''; $('now').textContent = 'Press a key on the Redox'; e.currentTarget.blur(); draw(); };
+$('pause').onclick = e => { paused = !paused; down.clear(); e.currentTarget.setAttribute('aria-pressed', paused); if (!paused) e.currentTarget.blur(); draw(); };
+draw();
+}
+</script>
+</body>
+</html>
